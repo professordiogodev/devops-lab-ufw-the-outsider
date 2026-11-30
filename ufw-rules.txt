@@ -1,9 +1,3 @@
-Status: active
-
-     To                         Action      From
-     --                         ------      ----
-[ 1] 8080/tcp                   ALLOW IN    Anywhere                  
-[ 2] 2200/tcp                   ALLOW IN    10.78.0.2                 
-[ 3] 9100/tcp                   ALLOW IN    10.78.0.2                 
-[ 4] 8080/tcp (v6)              ALLOW IN    Anywhere (v6)             
-
+# This file is created by a command in Part 3 of the lab:
+#   sudo ufw status numbered | tee ufw-rules.txt
+# (tee prints the rules AND writes them into this file, replacing these lines.)

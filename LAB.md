@@ -22,39 +22,91 @@ You will fix it with `ufw`, from the inside, while watching the result from the 
 > - Learn what happens to a session that was open **before** the firewall came up
 > - Prove the policy from two vantage points: the internet and the office
 
-**Time:** 45-60 min | **Cost:** free | **You need:** your Ubuntu environment with `sudo`. The lab builds two small virtual networks on your machine; `sudo ./teardown.sh` removes them.
+**Time:** 60 min | **Cost:** free | **You need:** your Ubuntu environment with `sudo`. The lab builds two small virtual networks on your machine; `sudo ./teardown.sh` removes them.
 
----
-
-## Part 0 - Set the scene
-
-Fork this repository, clone your fork, and run:
-
-```bash
-sudo ./setup.sh
-```
-
-You now have three "places": **this machine** is the server (`10.77.0.1` and `10.78.0.1`), `outsider` (`10.77.0.2`) plays the open internet, and `office` (`10.78.0.2`) plays your trusted office. Scripts let you look at the server from each place.
+> [!NOTE]
+> **New to firewalls?** Read "Before you start". Every part shows the commands and what they print. The one command you write yourself, the office rule, has a worked example.
 
 > **Warning** This lab turns on a real firewall with the default *deny incoming* on the machine where you run it. Run it on your own Ubuntu (WSL, OrbStack or a local virtual machine). **Do not run it on a remote or cloud server over SSH**: the firewall will block every new SSH connection and you can lock yourself out. If you must, allow your SSH port on the network card first (`sudo ufw allow in on <your network interface> to any port 22 proto tcp`) **before** you enable the firewall in Part 2.
 
 ---
 
+## Before you start: ports and a firewall
+
+A server runs several programs, each waiting for connections on a numbered **port**: the web on 8080, the database on 5432, and so on. A port that answers is **open**. Every open port is a door; an attacker's first move is to knock on all of them (a **port scan**).
+
+A **firewall** decides which knocks get through, by rules like "port 8080 from anywhere: allow" and "everything else: deny". On Ubuntu the friendly firewall tool is **`ufw`** ("uncomplicated firewall"). The most important setting is the **default**: with *deny incoming*, everything you did not explicitly allow is blocked.
+
+| ufw command | What it does |
+|-------------|--------------|
+| `sudo ufw status verbose` | is it on, what are the defaults, which rules |
+| `sudo ufw default deny incoming` | block every incoming connection unless a rule allows it |
+| `sudo ufw allow 8080/tcp` | allow port 8080 from anywhere |
+| `sudo ufw allow from 10.78.0.2 to any port 2200 proto tcp` | allow port 2200 only from one address |
+| `sudo ufw show added` | the rules you added, **before** the firewall is on |
+| `sudo ufw --force enable` | switch it on (without the "are you sure?" question) |
+
+---
+
+## Part 0 - Set the scene
+
+Fork this repository, clone your fork, go into its folder and run the setup:
+
+```bash
+cd devops-lab-ufw-the-outsider
+sudo ./setup.sh
+```
+
+It ends with:
+
+```text
+Network ready. Server = 10.77.0.1 / 10.78.0.1. outsider = 10.77.0.2, office = 10.78.0.2
+Try:  sudo ./scan.sh outsider
+```
+
+You now have three "places": **this machine** is the server (`10.77.0.1` and `10.78.0.1`), `outsider` (`10.77.0.2`) plays the open internet, and `office` (`10.78.0.2`) plays your trusted office. The script `scan.sh` knocks on the server's ports from one of the two places.
+
+---
+
 ## Part 1 - Recon: be the attacker
+
+**Step 1. Scan from the internet:**
 
 ```bash
 sudo ./scan.sh outsider
-sudo ./scan.sh office
-sudo ss -ltnp
-sudo ufw status verbose
 ```
 
-1. What does each scan find open? Is the result the same from both places?
-2. For each open port decide: **who should be able to reach it?** Fill a table: port, service, public / office only / nobody.
-3. What does `ss -ltnp` show about the *address* each service listens on (`0.0.0.0` vs `127.0.0.1`)? Why is a firewall still useful if a service listens only on localhost, and why is it not enough if it listens on `0.0.0.0`?
-4. Is `ufw` active now?
+```text
+Scanning 10.77.0.1 from 'outsider' ...
+  80/tcp  closed or filtered
+  443/tcp  closed or filtered
+  2200/tcp  OPEN
+  5432/tcp  OPEN
+  6379/tcp  OPEN
+  8080/tcp  OPEN
+  9100/tcp  OPEN
+```
 
-> **Predict** Which ports do you expect to be open from the outsider? Is the database among them? Then check with the scan.
+Five open doors, to anyone on the internet, including the database (5432) and the cache (6379).
+
+**Step 2. Scan from the office** (`sudo ./scan.sh office`). Is the result the same?
+
+**Step 3. See what listens, and where:**
+
+```bash
+sudo ss -ltnp
+```
+
+The fourth column shows `0.0.0.0:5432`, `0.0.0.0:8080` and so on: `0.0.0.0` means "on every network card", so from everywhere.
+
+**Step 4. Is the firewall on?** `sudo ufw status verbose` says `Status: inactive`.
+
+Now answer:
+
+1. For each open port decide: **who should be able to reach it?** Fill a table: port, service, public / office only / nobody.
+2. Why is a firewall still useful if a service listens only on `127.0.0.1` (this machine only), and why is it not enough if it listens on `0.0.0.0`?
+
+> **Predict** Which ports do you expect to be open from the outsider once you are done? Write them down; you will check in Part 3.
 
 ---
 
@@ -68,25 +120,79 @@ sudo ufw status verbose
 | 5432 | PostgreSQL | nobody from outside (the app is on this machine) |
 | 6379 | Redis | nobody from outside |
 
-Before you touch the firewall, open an admin session from the office:
+Before you touch the firewall, open an admin session from the office (it plays you, logged in to the server):
 
 ```bash
 sudo ./session.sh start
 sudo ./session.sh status
 ```
 
+It says `Session: ALIVE (connection still established)`.
+
 > **Predict** You are about to turn on a firewall whose default is *deny incoming* **without** any rule for port 2200. What happens to the session that is already open? What happens if the office tries to open a *new* one? Write your two answers.
 
-Now build it in this order (the order is the point):
+Now build it **in this order** (the order is the point):
 
-1. Set the defaults: `sudo ufw default deny incoming` and `sudo ufw default allow outgoing`
-2. Add the rules: `sudo ufw allow 8080/tcp`, then restrict the others with `ufw allow from <address> to any port <port> proto tcp`
-3. Look at the rules **before** enabling: `sudo ufw show added`
-4. Enable: `sudo ufw --force enable`
+**1. The defaults:**
 
-After step 4 check `sudo ./session.sh status`, then try `sudo ./session.sh start` again (it opens a new connection).
+```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+```
+
+**2. The rules.** The web is for everyone:
+
+```bash
+sudo ufw allow 8080/tcp
+```
+
+The admin shell is for the office only. This is the form of a rule limited to one address:
+
+```bash
+sudo ufw allow from 10.78.0.2 to any port 2200 proto tcp
+```
+
+Write the rule for the **metrics** port (9100) yourself, the same way. The database and Redis need **no** rule: the default already denies them.
+
+**3. Look before you leap.** The firewall is still off; check what you are about to switch on:
+
+```bash
+sudo ufw show added
+```
+
+```text
+Added user rules (see 'ufw status' for running firewall):
+ufw allow 8080/tcp
+ufw allow from 10.78.0.2 to any port 2200 proto tcp
+ufw allow from 10.78.0.2 to any port 9100 proto tcp
+```
+
+**4. Switch it on:**
+
+```bash
+sudo ufw --force enable
+```
+
+It says `Firewall is active and enabled on system startup`. Now check the session, then try opening a new one:
+
+```bash
+sudo ./session.sh status
+sudo ./session.sh start
+sudo ./session.sh status
+```
+
+Compare with your prediction.
 
 > **Break it** What would have happened on a **cloud server** if you had enabled the firewall first and then typed the rule for your own SSH port? Describe the recovery options on AWS when you lock yourself out.
+
+> **Stuck?**
+>
+> | You see | It means | Do this |
+> |---------|----------|---------|
+> | `ERROR: Wrong number of arguments` or `Bad port` | a typo in the rule | compare it with the example, word by word |
+> | a rule you did not want | | `sudo ufw status numbered`, then `sudo ufw delete NUMBER` |
+> | you want to start the firewall part over | | `sudo ufw --force reset` (removes every rule and switches ufw off), then Part 2 again |
+> | `Cannot find device "vh-out"` or the scans fail | the lab network is gone (for example after a restart) | `sudo ./setup.sh` again |
 
 ---
 
@@ -97,9 +203,15 @@ sudo ./scan.sh outsider
 sudo ./scan.sh office
 ```
 
-Compare with your Part 1 scan, line by line. Which of the changes are exactly what the policy table says? Does the database still work for the app **on this machine**? (Local traffic on `lo` is allowed by ufw by default. Test with `bash -c 'exec 3<>/dev/tcp/127.0.0.1/5432 && echo reachable'`.)
+From the outsider, only `8080/tcp  OPEN` should be left. From the office, `2200`, `8080` and `9100`. Compare with your Part 1 scan, line by line, and with your prediction.
 
-Save your rules for the record:
+Does the database still work for the app **on this machine**? Local traffic is always allowed by ufw. Test it (this opens a connection to port 5432 on this machine and prints `reachable` if it works):
+
+```bash
+bash -c 'exec 3<>/dev/tcp/127.0.0.1/5432 && echo reachable'
+```
+
+Save your rules for the record. `tee` shows them **and** writes them into `ufw-rules.txt`, replacing the placeholder in this repo:
 
 ```bash
 sudo ufw status numbered | tee ufw-rules.txt
@@ -112,6 +224,8 @@ sudo ufw status numbered | tee ufw-rules.txt
 ```bash
 sudo ./verify.sh
 ```
+
+It scans from both places and checks the firewall settings and your `ufw-rules.txt`. Each line starts with `PASS` or `FAIL`, grouped by place, for example `FAIL  cannot reach the metrics on 9100` under the outsider section. Keep going until it ends with **ALL CHECKS PASSED (15/15)**.
 
 ---
 
