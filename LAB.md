@@ -20,7 +20,7 @@ You will fix it with `ufw`, from the inside, while watching the result from the 
 > - Scan the server like an attacker and see what is exposed
 > - Build a policy: **default deny**, then open only what each audience needs
 > - Learn what happens to a session that was open **before** the firewall came up
-> - Prove the policy from two vantage points: the internet and the office
+> - Prove the policy from two places: the internet and the office
 
 **Time:** 60 min | **Cost:** free | **You need:** your Ubuntu environment with `sudo`. The lab builds two small virtual networks on your machine; `sudo ./teardown.sh` removes them.
 
@@ -35,7 +35,7 @@ You will fix it with `ufw`, from the inside, while watching the result from the 
 
 A server runs several programs, each waiting for connections on a numbered **port**: the web on 8080, the database on 5432, and so on. A port that answers is **open**. Every open port is a door; an attacker's first move is to knock on all of them (a **port scan**).
 
-A **firewall** decides which knocks get through, by rules like "port 8080 from anywhere: allow" and "everything else: deny". On Ubuntu the friendly firewall tool is **`ufw`** ("uncomplicated firewall"). The most important setting is the **default**: with *deny incoming*, everything you did not explicitly allow is blocked.
+A **firewall** decides which knocks get through, by rules like "port 8080 from anywhere: allow" and "everything else: deny". On Ubuntu the friendly firewall tool is **`ufw`** ("uncomplicated firewall"). The most important setting is the **default**: with *deny incoming*, everything you did not explicitly allow is blocked. ufw is a **stateful** firewall: it remembers connections that are already open, and judges only **new** ones against the rules.
 
 | ufw command | What it does |
 |-------------|--------------|
