@@ -6,6 +6,10 @@ cd "$(dirname "$0")"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq && apt-get install -y -qq ufw python3 iproute2 netcat-openbsd >/dev/null
 ./teardown.sh >/dev/null 2>&1 || true
+if ss -ltn 2>/dev/null | grep -qE '[:.]8080[[:space:]]'; then
+  echo "Port 8080 is already in use, probably by another lab (often network-tickets). Run sudo ./teardown.sh in that lab's folder, then run this setup again." >&2
+  exit 1
+fi
 ufw --force disable >/dev/null 2>&1 || true
 
 mk() { # name hostif hostip peerip
@@ -18,14 +22,14 @@ mk() { # name hostif hostip peerip
 mk outsider vh-out 10.77.0.1 10.77.0.2
 mk office   vh-off 10.78.0.1 10.78.0.2
 
-mkdir -p /var/lib/clippy-lab; : > /var/lib/clippy-lab/pids
-start() { setsid nohup python3 services/listener.py "$1" "$2" >/dev/null 2>&1 & echo $! >> /var/lib/clippy-lab/pids; }
+mkdir -p /var/lib/clippy-ufw; : > /var/lib/clippy-ufw/pids
+start() { setsid nohup python3 services/listener.py "$1" "$2" >/dev/null 2>&1 & echo $! >> /var/lib/clippy-ufw/pids; }
 start 8080 "clippy-web: hello"
 start 2200 "SSH-2.0-ClippyFake admin shell"
 start 5432 "postgres: clippy database"
 start 6379 "redis: clippy cache"
 start 9100 "metrics: node exporter"
-cp scan.sh /var/lib/clippy-lab/scan.sh 2>/dev/null || true
+cp scan.sh /var/lib/clippy-ufw/scan.sh 2>/dev/null || true
 sleep 1
 echo "Network ready. Server = 10.77.0.1 / 10.78.0.1. outsider = 10.77.0.2, office = 10.78.0.2"
 echo "Try:  sudo ./scan.sh outsider"
