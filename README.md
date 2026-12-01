@@ -20,23 +20,17 @@
 
 <p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
 
+**In short:** a security scan found five open ports on a server, and only one should be public. You turn on the `ufw` firewall, block everything by default, open only what is needed, and test the result from the attacker's side.
+
+| You start with | You finish with |
+|----------------|-----------------|
+| a server with no firewall and five services reachable from anywhere | a default-deny firewall where the web port is public and admin services are open only to the office, proven by a scan, and a committed `ufw-rules.txt` |
+
 ## 🎬 The situation
 
 <p align="center"><img src="assets/gifs/situation.gif?v=f0c1653d" width="300" alt="Five open doors on a server, four closed by a firewall"></p>
 
-```text
-#security                                                     Friday 16:30
-Security : we scanned the Clippy server from the internet. Result attached.
-           Five open doors: web (fine), an admin shell, PostgreSQL,
-           the Redis cache, and a metrics endpoint.
-Security : Explain. Fix. Today.
-You      : Only one of those should be public, right?
-Security : Only one of those should be public.
-You      : There is no firewall on this machine at all.
-Security : ...
-```
-
-You will fix it with `ufw`, from the inside, while watching the result from the outside, because a firewall rule you have not tested from the attacker's side is only a hope.
+Friday, 16:30. The security team scanned the Clippy server from the internet and found five open doors: the website (fine), an admin shell, PostgreSQL, the Redis cache and a metrics endpoint. There is no firewall at all. You fix it from the inside while watching from the outside, because a rule you have not tested from the attacker's side is only a hope.
 
 > [!IMPORTANT]
 > **Your mission**
