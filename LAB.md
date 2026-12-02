@@ -16,7 +16,7 @@ Friday, 16:30. The security team scanned the Clippy server from the internet and
 > - Learn what happens to a session that was open **before** the firewall came up
 > - Prove the policy from two places: the internet and the office
 
-**Time:** 60 min | **Cost:** free | **You need:** your Ubuntu environment with `sudo`. The lab builds two small virtual networks on your machine; `sudo ./teardown.sh` removes them.
+**Time:** 75 min | **Cost:** free | **You need:** your Ubuntu environment with `sudo`. The lab builds two small virtual networks on your machine; `sudo ./teardown.sh` removes them.
 
 > [!NOTE]
 > **New to firewalls?** Read "Before you start". Every part shows the commands and what they print. The one command you write yourself, the office rule, has a worked example.
